@@ -1332,5 +1332,15 @@
     "You already had hours tracked in part of that time. The same hour never counts twice.": "Você já tinha horas registradas em parte desse horário. A mesma hora nunca conta duas vezes.",
     "Delete the tag \":name\"? It will be removed from the entries that use it. The hours stay.": "Apagar a etiqueta \":name\"? Ela sai dos registros que a usam. As horas continuam.",
     "Open menu": "Abrir menu",
-    "No tags yet": "Ainda não há etiquetas"
+    "No tags yet": "Ainda não há etiquetas",
+    "Your place in the team": "Sua posição no time",
+    "of :count people": "de :count pessoas",
+    "You moved up 1 place": "subiu 1 posição",
+    "You moved up :count places": "subiu :count posições",
+    "You moved down 1 place": "desceu 1 posição",
+    "You moved down :count places": "desceu :count posições",
+    "Same place as last week": "= mesma posição",
+    "Let's go for this week!": "Bora com tudo esta semana!",
+    "See full report": "Ver relatório completo",
+    "You": "Você"
 }

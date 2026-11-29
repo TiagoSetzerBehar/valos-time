@@ -22,6 +22,7 @@ import AppTopBar from '@/Components/AppTopBar.vue';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import { computed, nextTick, onMounted, provide, ref } from 'vue';
 import NotificationContainer from '@/Components/NotificationContainer.vue';
+import ValoWeeklyRanking from '@/Components/ValoWeeklyRanking.vue';
 import { initializeStores } from '@/utils/init';
 import { useCurrentTimeEntryStore } from '@/utils/useCurrentTimeEntry';
 import {
@@ -361,6 +362,7 @@ const page = usePage<{
         </div>
     </div>
     <NotificationContainer></NotificationContainer>
+    <ValoWeeklyRanking></ValoWeeklyRanking>
     <UserTimezoneMismatchModal></UserTimezoneMismatchModal>
     <CommandPaletteProvider></CommandPaletteProvider>
     <UpgradeModal v-model:show="showBillableRatesUpgradeModal" feature="billable-rates" />

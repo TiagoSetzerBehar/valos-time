@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\ValoLongEntryController;
 use App\Http\Controllers\Web\ValoMeetingController;
 use App\Http\Controllers\Web\ValoPasswordLinkController;
 use App\Http\Controllers\Web\ValoReminderSettingsController;
+use App\Http\Controllers\Web\ValoWeeklyRankingController;
 use App\Http\Controllers\Web\ValoWeeklySummaryController;
 use App\Service\PermissionStore;
 use Illuminate\Http\RedirectResponse;
@@ -125,6 +126,9 @@ Route::middleware([
     Route::get('/organizations/{organizationId}/valo-long-entries', [ValoLongEntryController::class, 'index'])->name('valo.long-entries.index');
     Route::put('/organizations/{organizationId}/valo-long-entries/{timeEntryId}', [ValoLongEntryController::class, 'update'])->name('valo.long-entries.update');
     Route::get('/organizations/{organizationId}/valo-weekly-summary', [ValoWeeklySummaryController::class, 'show'])->name('valo.weekly-summary');
+    // VALO's Time: Monday ranking card (place in last week's hours, shown once per week)
+    Route::get('/organizations/{organizationId}/valo-weekly-ranking', [ValoWeeklyRankingController::class, 'show'])->name('valo.weekly-ranking.show');
+    Route::post('/organizations/{organizationId}/valo-weekly-ranking/seen', [ValoWeeklyRankingController::class, 'seen'])->name('valo.weekly-ranking.seen');
     Route::get('/organizations/{organizationId}/valo-meetings/occurrences', [ValoMeetingController::class, 'occurrences'])->name('valo.meetings.occurrences');
     Route::post('/organizations/{organizationId}/valo-meetings/{meetingId}/confirm', [ValoMeetingController::class, 'confirm'])->name('valo.meetings.confirm');
     Route::get('/organizations/{organizationId}/valo-routines', [ValoMeetingController::class, 'routines'])->name('valo.routines.index');
