@@ -70,6 +70,10 @@ class TimeEntryController extends Controller
         if (! $organization->prevent_overlapping_time_entries) {
             return;
         }
+        // VALO: a running timer already occupies its start -> now
+        if ($end === null && Carbon::now()->gt($start)) {
+            $end = Carbon::now();
+        }
 
         $query = TimeEntry::query()
             ->where('organization_id', $organization->getKey())
@@ -132,6 +136,32 @@ class TimeEntryController extends Controller
         }
 
         return $gaps;
+    }
+
+    /**
+     * VALO: free parts of [start, end] for an existing entry (itself excluded). Null when nothing overlaps.
+     *
+     * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>|null
+     */
+    private function valoFreePartsExcept(Organization $organization, TimeEntry $timeEntry, Carbon $start, Carbon $end): ?array
+    {
+        if (! $organization->prevent_overlapping_time_entries || $timeEntry->type === TimeEntryType::Break) {
+            return null;
+        }
+        $overlapping = TimeEntry::query()
+            ->where('organization_id', $organization->getKey())
+            ->where('member_id', $timeEntry->member_id)
+            ->where('id', '!=', $timeEntry->getKey())
+            ->where('start', '<', $end)
+            ->where(function (Builder $q) use ($start): void {
+                $q->where('end', '>', $start)->orWhereNull('end');
+            })
+            ->get(['id', 'start', 'end', 'type']);
+        if ($overlapping->isEmpty()) {
+            return null;
+        }
+
+        return ValoMeeting::freeGaps(CarbonImmutable::instance($start), CarbonImmutable::instance($end), $overlapping, true);
     }
 
     protected function checkPermission(Organization $organization, string $permission, ?TimeEntry $timeEntry = null): void
@@ -743,7 +773,21 @@ class TimeEntryController extends Controller
         $effectiveMember = $request->has('member_id') ? Member::query()->findOrFail($request->input('member_id')) : $timeEntry->member;
         $effectiveStart = $request->has('start') ? Carbon::parse($request->input('start')) : $timeEntry->start;
         $effectiveEnd = $request->has('end') ? ($request->input('end') !== null ? Carbon::parse($request->input('end')) : null) : $timeEntry->end;
-        $this->assertNoOverlap($organization, $effectiveMember, $effectiveStart, $effectiveEnd, $timeEntry);
+        // VALO: stopping a running timer never gets stuck; if it now covers hours already tracked,
+        // only the free parts are kept (the same rule as adding hours by hand).
+        $stopParts = null;
+        if ($timeEntry->end === null && $effectiveEnd !== null && $newMember === null) {
+            $stopParts = $this->valoFreePartsExcept($organization, $timeEntry, $effectiveStart, $effectiveEnd);
+        }
+        if ($stopParts === []) {
+            // everything was already tracked: the timer adds nothing
+            $timeEntry->delete();
+
+            return new TimeEntryResource($timeEntry);
+        }
+        if ($stopParts === null) {
+            $this->assertNoOverlap($organization, $effectiveMember, $effectiveStart, $effectiveEnd, $timeEntry);
+        }
 
         // The new member could already have a running time entry
         if ($effectiveEnd === null && $newMember !== null && $newMember->getKey() !== $timeEntry->member_id) {
@@ -779,8 +823,21 @@ class TimeEntryController extends Controller
             $timeEntry->task()->disassociate();
         }
         $timeEntry->description = $request->input('description', $timeEntry->description) ?? '';
+        $earlierParts = [];
+        if ($stopParts !== null) {
+            $last = array_pop($stopParts);
+            $timeEntry->start = Carbon::instance($last[0]->toMutable())->utc();
+            $timeEntry->end = Carbon::instance($last[1]->toMutable())->utc();
+            $earlierParts = $stopParts;
+        }
         $timeEntry->setComputedAttributeValue('billable_rate');
         $timeEntry->save();
+        foreach ($earlierParts as [$partStart, $partEnd]) {
+            $copy = $timeEntry->replicate();
+            $copy->start = Carbon::instance($partStart->toMutable())->utc();
+            $copy->end = Carbon::instance($partEnd->toMutable())->utc();
+            $copy->save();
+        }
 
         if ($oldProject !== null) {
             RecalculateSpentTimeForProject::dispatch($oldProject);

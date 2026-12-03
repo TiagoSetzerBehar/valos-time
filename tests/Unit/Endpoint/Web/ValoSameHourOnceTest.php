@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Http\Controllers\Web\ValoMeetingController;
 use App\Models\TimeEntry;
 use App\Models\ValoMeeting;
+use Illuminate\Support\Carbon;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -124,5 +125,56 @@ class ValoSameHourOnceTest extends EndpointTestAbstract
         $this->assertSame(6 * 3600 - 1, (int) $added->sum(fn (TimeEntry $e): int => (int) $e->start->diffInSeconds($e->end, true)));
         $this->assertSame('13:00', $added->first()?->start->format('H:i'));
         $this->assertSame('19:00', $added->last()?->end?->format('H:i'));
+    }
+
+    public function test_a_running_timer_can_not_start_over_tracked_hours(): void
+    {
+        // Arrange: now 10:00, already tracked 08:55-09:27
+        Carbon::setTestNow('2026-12-03 10:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $data->organization->prevent_overlapping_time_entries = true;
+        $data->organization->save();
+        TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)->create([
+            'start' => '2026-12-03 08:55:00', 'end' => '2026-12-03 09:27:00',
+        ]);
+        Passport::actingAs($data->user);
+
+        // Act
+        $over = $this->postJson(route('api.v1.time-entries.store', [$data->organization->getKey()]), [
+            'member_id' => $data->member->getKey(), 'start' => '2026-12-03T08:35:00Z', 'end' => null, 'billable' => false,
+        ]);
+        $after = $this->postJson(route('api.v1.time-entries.store', [$data->organization->getKey()]), [
+            'member_id' => $data->member->getKey(), 'start' => '2026-12-03T09:30:00Z', 'end' => null, 'billable' => false,
+        ]);
+
+        // Assert
+        $over->assertStatus(400);
+        $after->assertCreated();
+    }
+
+    public function test_stopping_a_timer_that_covers_tracked_hours_keeps_only_the_free_parts(): void
+    {
+        // Arrange: a running timer from 08:35 (created before the check existed) and 08:55-09:27 tracked
+        Carbon::setTestNow('2026-12-03 10:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $data->organization->prevent_overlapping_time_entries = true;
+        $data->organization->save();
+        TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)->create([
+            'start' => '2026-12-03 08:55:00', 'end' => '2026-12-03 09:27:00', 'description' => 'antes',
+        ]);
+        $running = TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)->create([
+            'start' => '2026-12-03 08:35:00', 'end' => null, 'description' => 'timer',
+        ]);
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->putJson(route('api.v1.time-entries.update', [$data->organization->getKey(), $running->getKey()]), [
+            'start' => '2026-12-03T08:35:00Z', 'end' => '2026-12-03T10:00:00Z',
+        ]);
+
+        // Assert: 08:35-08:55 and 09:27-10:00, nothing counted twice
+        $response->assertOk();
+        $parts = TimeEntry::query()->where('description', '=', 'timer')->orderBy('start')->get();
+        $this->assertSame(['08:35-08:55', '09:27-10:00'], $parts->map(fn (TimeEntry $e): string => $e->start->format('H:i').'-'.$e->end?->format('H:i'))->all());
     }
 }

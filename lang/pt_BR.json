@@ -1353,5 +1353,11 @@
     "That time has not come yet.": "Essa hora ainda não chegou.",
     "You have been working for :time": "Você está trabalhando há :time",
     "Start from :time": "Iniciar desde as :time",
-    "change": "mudar"
+    "change": "mudar",
+    "Slide to choose the time.": "Deslize para escolher a hora.",
+    "Use the arrows to choose the time.": "Use as setas para escolher a hora.",
+    "Later": "Mais tarde",
+    "Earlier": "Mais cedo",
+    "Hour": "Hora",
+    "Min": "Min"
 }
