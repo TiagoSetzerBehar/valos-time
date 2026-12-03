@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useMediaQuery } from '@vueuse/core';
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid';
+import { ChevronDownIcon, ChevronUpIcon, XMarkIcon } from '@heroicons/vue/20/solid';
 import { useCurrentTimeEntryStore } from '@/utils/useCurrentTimeEntry';
 import { getLocalizedDayJs, getLocalizedDayJsFromMinutes } from '@/packages/ui/src/utils/time';
 
@@ -58,6 +58,11 @@ watch(show, async (open) => {
     }
     await nextTick();
     scrollWheels(false);
+    // computer: the cursor is already in the hour box, so "0958" + Enter is enough
+    if (!isPhone.value) {
+        hourInput.value?.focus();
+        hourInput.value?.select();
+    }
 });
 
 onUnmounted(() => clearInterval(ticker));
@@ -78,14 +83,15 @@ function ago(minutes: number) {
     scrollWheels(true);
 }
 
-// ---- computer: arrows (hour ±1, minutes in steps of 5)
+// ---- computer: type the time in the boxes; arrows and the mouse wheel fine-tune it
+const hourInput = ref<HTMLInputElement | null>(null);
+const minuteInput = ref<HTMLInputElement | null>(null);
+
 function stepHour(delta: number) {
     hour.value = (hour.value + delta + 24) % 24;
 }
 function stepMinute(delta: number) {
-    const base =
-        delta > 0 ? Math.floor(minute.value / 5) * 5 + 5 : Math.ceil(minute.value / 5) * 5 - 5;
-    minute.value = (base + 60) % 60;
+    minute.value = (minute.value + delta + 60) % 60;
 }
 function onWheelBox(event: WheelEvent, kind: 'hour' | 'minute') {
     const delta = event.deltaY < 0 ? 1 : -1;
@@ -93,6 +99,59 @@ function onWheelBox(event: WheelEvent, kind: 'hour' | 'minute') {
         stepHour(delta);
     } else {
         stepMinute(delta);
+    }
+}
+
+function onType(event: Event, kind: 'hour' | 'minute') {
+    const el = event.target as HTMLInputElement;
+    const digits = el.value.replace(/\D/g, '').slice(-2);
+    el.value = digits;
+    if (!digits) {
+        return;
+    }
+    const value = Number(digits);
+    // a full value: two digits, or a first digit that can only mean one number (7 -> 07, 8 -> 08 min)
+    const complete = digits.length === 2 || (kind === 'hour' ? value > 2 : value > 5);
+    if (!complete) {
+        return;
+    }
+    if (kind === 'hour') {
+        hour.value = Math.min(value, 23);
+        el.value = pad(hour.value);
+        minuteInput.value?.focus();
+        minuteInput.value?.select();
+    } else {
+        minute.value = Math.min(value, 59);
+        el.value = pad(minute.value);
+        el.select();
+    }
+}
+
+function commitTyped(event: Event, kind: 'hour' | 'minute') {
+    const el = event.target as HTMLInputElement;
+    const digits = el.value.replace(/\D/g, '');
+    if (digits) {
+        if (kind === 'hour') {
+            hour.value = Math.min(Number(digits), 23);
+        } else {
+            minute.value = Math.min(Number(digits), 59);
+        }
+    }
+    el.value = pad(kind === 'hour' ? hour.value : minute.value);
+}
+
+function onBoxKey(event: KeyboardEvent, kind: 'hour' | 'minute') {
+    const step = kind === 'hour' ? stepHour : stepMinute;
+    if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        step(1);
+    } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        step(-1);
+    } else if (event.key === 'Enter') {
+        event.preventDefault();
+        commitTyped(event, kind);
+        confirm();
     }
 }
 
@@ -191,135 +250,167 @@ async function confirm() {
 
 <template>
     <Teleport to="body">
-        <div
-            v-if="show"
-            class="valo-sp fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
-            :class="isPhone ? 'valo-sp-glass' : 'valo-sp-solid'"
-            data-testid="valo_start_earlier"
-            @click.self="show = false">
-            <div class="valo-sp-card w-full sm:max-w-[400px]">
-                <div v-if="isPhone" class="valo-sp-grab"></div>
-                <h2 class="valo-sp-title">
-                    {{ editing ? $t('Change start time') : $t('What time did you start?') }}
-                </h2>
-                <p class="valo-sp-sub">
-                    {{
-                        isPhone
-                            ? $t('Slide to choose the time.')
-                            : $t('Use the arrows to choose the time.')
-                    }}
-                </p>
+        <Transition name="valo-sp">
+            <div
+                v-if="show"
+                class="valo-sp fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+                :class="isPhone ? 'valo-sp-glass valo-sp-phone' : 'valo-sp-glass valo-sp-desk'"
+                data-testid="valo_start_earlier"
+                @click.self="show = false">
+                <div class="valo-sp-card w-full sm:max-w-[400px]">
+                    <!-- phone: iOS 26 style header, round glass close button + centered title -->
+                    <div class="valo-sp-head">
+                        <button
+                            type="button"
+                            class="valo-sp-x"
+                            :aria-label="$t('Close')"
+                            @click="show = false">
+                            <XMarkIcon class="h-5 w-5" />
+                        </button>
+                        <h2 class="valo-sp-title">
+                            {{ editing ? $t('Change start time') : $t('What time did you start?') }}
+                        </h2>
+                        <span class="valo-sp-x-space"></span>
+                    </div>
 
-                <!-- phone: wheels -->
-                <div v-if="isPhone" class="valo-sp-wheels" data-testid="valo_start_earlier_wheels">
-                    <div class="valo-sp-lens"></div>
+                    <!-- phone: wheels -->
                     <div
-                        ref="hourWheel"
-                        class="valo-sp-wheel"
-                        @scroll.passive="onWheelScroll('hour')">
-                        <div class="valo-sp-spacer"></div>
-                        <button
-                            v-for="value in HOURS"
-                            :key="value"
-                            type="button"
-                            :class="distanceClass(value, hourScroll)"
-                            @click="pick('hour', value)">
-                            {{ pad(value) }}
-                        </button>
-                        <div class="valo-sp-spacer"></div>
-                    </div>
-                    <div class="valo-sp-colon">:</div>
-                    <div
-                        ref="minuteWheel"
-                        class="valo-sp-wheel"
-                        @scroll.passive="onWheelScroll('minute')">
-                        <div class="valo-sp-spacer"></div>
-                        <button
-                            v-for="value in MINUTES"
-                            :key="value"
-                            type="button"
-                            :class="distanceClass(value, minuteScroll)"
-                            @click="pick('minute', value)">
-                            {{ pad(value) }}
-                        </button>
-                        <div class="valo-sp-spacer"></div>
-                    </div>
-                </div>
-
-                <!-- computer: boxes with arrows -->
-                <div v-else class="valo-sp-boxes" data-testid="valo_start_earlier_boxes">
-                    <div class="valo-sp-col">
-                        <button
-                            type="button"
-                            class="valo-sp-arrow"
-                            :aria-label="$t('Later')"
-                            @click="stepHour(1)">
-                            <ChevronUpIcon class="h-5 w-5" />
-                        </button>
-                        <div class="valo-sp-num" @wheel.prevent="onWheelBox($event, 'hour')">
-                            {{ pad(hour) }}
+                        v-if="isPhone"
+                        class="valo-sp-wheels"
+                        data-testid="valo_start_earlier_wheels">
+                        <div class="valo-sp-lens"></div>
+                        <div
+                            ref="hourWheel"
+                            class="valo-sp-wheel"
+                            @scroll.passive="onWheelScroll('hour')">
+                            <div class="valo-sp-spacer"></div>
+                            <button
+                                v-for="value in HOURS"
+                                :key="value"
+                                type="button"
+                                :class="distanceClass(value, hourScroll)"
+                                @click="pick('hour', value)">
+                                {{ pad(value) }}
+                            </button>
+                            <div class="valo-sp-spacer"></div>
                         </div>
-                        <button
-                            type="button"
-                            class="valo-sp-arrow"
-                            :aria-label="$t('Earlier')"
-                            @click="stepHour(-1)">
-                            <ChevronDownIcon class="h-5 w-5" />
-                        </button>
-                        <div class="valo-sp-lbl">{{ $t('Hour') }}</div>
-                    </div>
-                    <div class="valo-sp-colon2">:</div>
-                    <div class="valo-sp-col">
-                        <button
-                            type="button"
-                            class="valo-sp-arrow"
-                            :aria-label="$t('Later')"
-                            @click="stepMinute(1)">
-                            <ChevronUpIcon class="h-5 w-5" />
-                        </button>
-                        <div class="valo-sp-num" @wheel.prevent="onWheelBox($event, 'minute')">
-                            {{ pad(minute) }}
+                        <div class="valo-sp-colon">:</div>
+                        <div
+                            ref="minuteWheel"
+                            class="valo-sp-wheel"
+                            @scroll.passive="onWheelScroll('minute')">
+                            <div class="valo-sp-spacer"></div>
+                            <button
+                                v-for="value in MINUTES"
+                                :key="value"
+                                type="button"
+                                :class="distanceClass(value, minuteScroll)"
+                                @click="pick('minute', value)">
+                                {{ pad(value) }}
+                            </button>
+                            <div class="valo-sp-spacer"></div>
                         </div>
-                        <button
-                            type="button"
-                            class="valo-sp-arrow"
-                            :aria-label="$t('Earlier')"
-                            @click="stepMinute(-1)">
-                            <ChevronDownIcon class="h-5 w-5" />
-                        </button>
-                        <div class="valo-sp-lbl">{{ $t('Min') }}</div>
                     </div>
-                </div>
 
-                <div class="valo-sp-chips">
-                    <button type="button" class="valo-sp-chip" @click="ago(15)">
-                        {{ $t(':count min ago', { count: '15' }) }}
-                    </button>
-                    <button type="button" class="valo-sp-chip" @click="ago(30)">
-                        {{ $t(':count min ago', { count: '30' }) }}
-                    </button>
-                    <button type="button" class="valo-sp-chip" @click="ago(60)">
-                        {{ $t('1 hour ago') }}
+                    <!-- computer: boxes with arrows -->
+                    <div v-else class="valo-sp-boxes" data-testid="valo_start_earlier_boxes">
+                        <div class="valo-sp-col">
+                            <button
+                                type="button"
+                                class="valo-sp-arrow"
+                                :aria-label="$t('Later')"
+                                @click="stepHour(1)">
+                                <ChevronUpIcon class="h-5 w-5" />
+                            </button>
+                            <input
+                                ref="hourInput"
+                                class="valo-sp-num"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="2"
+                                autocomplete="off"
+                                :value="pad(hour)"
+                                :aria-label="$t('Hour')"
+                                :data-testid="'valo_start_earlier_hour'"
+                                @focus="($event.target as HTMLInputElement).select()"
+                                @input="onType($event, 'hour')"
+                                @blur="commitTyped($event, 'hour')"
+                                @keydown="onBoxKey($event, 'hour')"
+                                @wheel.prevent="onWheelBox($event, 'hour')" />
+                            <button
+                                type="button"
+                                class="valo-sp-arrow"
+                                :aria-label="$t('Earlier')"
+                                @click="stepHour(-1)">
+                                <ChevronDownIcon class="h-5 w-5" />
+                            </button>
+                            <div class="valo-sp-lbl">{{ $t('Hour') }}</div>
+                        </div>
+                        <div class="valo-sp-colon2">:</div>
+                        <div class="valo-sp-col">
+                            <button
+                                type="button"
+                                class="valo-sp-arrow"
+                                :aria-label="$t('Later')"
+                                @click="stepMinute(1)">
+                                <ChevronUpIcon class="h-5 w-5" />
+                            </button>
+                            <input
+                                ref="minuteInput"
+                                class="valo-sp-num"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="2"
+                                autocomplete="off"
+                                :value="pad(minute)"
+                                :aria-label="$t('Min')"
+                                :data-testid="'valo_start_earlier_minute'"
+                                @focus="($event.target as HTMLInputElement).select()"
+                                @input="onType($event, 'minute')"
+                                @blur="commitTyped($event, 'minute')"
+                                @keydown="onBoxKey($event, 'minute')"
+                                @wheel.prevent="onWheelBox($event, 'minute')" />
+                            <button
+                                type="button"
+                                class="valo-sp-arrow"
+                                :aria-label="$t('Earlier')"
+                                @click="stepMinute(-1)">
+                                <ChevronDownIcon class="h-5 w-5" />
+                            </button>
+                            <div class="valo-sp-lbl">{{ $t('Min') }}</div>
+                        </div>
+                    </div>
+
+                    <div class="valo-sp-chips">
+                        <button type="button" class="valo-sp-chip" @click="ago(15)">
+                            {{ $t(':count min ago', { count: '15' }) }}
+                        </button>
+                        <button type="button" class="valo-sp-chip" @click="ago(30)">
+                            {{ $t(':count min ago', { count: '30' }) }}
+                        </button>
+                        <button type="button" class="valo-sp-chip" @click="ago(60)">
+                            {{ $t('1 hour ago') }}
+                        </button>
+                    </div>
+                    <p
+                        class="valo-sp-info"
+                        :class="{ bad: inFuture }"
+                        data-testid="valo_start_earlier_info">
+                        <template v-if="inFuture">{{ $t('That time has not come yet.') }}</template>
+                        <template v-else>{{
+                            $t('You have been working for :time', { time: elapsed })
+                        }}</template>
+                    </p>
+                    <button
+                        type="button"
+                        class="valo-sp-go"
+                        :disabled="inFuture || saving"
+                        data-testid="valo_start_earlier_confirm"
+                        @click="confirm">
+                        {{ editing ? $t('Save') : $t('Start from :time', { time }) }}
                     </button>
                 </div>
-                <p
-                    class="valo-sp-info"
-                    :class="{ bad: inFuture }"
-                    data-testid="valo_start_earlier_info">
-                    <template v-if="inFuture">{{ $t('That time has not come yet.') }}</template>
-                    <template v-else>{{
-                        $t('You have been working for :time', { time: elapsed })
-                    }}</template>
-                </p>
-                <button
-                    type="button"
-                    class="valo-sp-go"
-                    :disabled="inFuture || saving"
-                    data-testid="valo_start_earlier_confirm"
-                    @click="confirm">
-                    {{ editing ? $t('Save') : $t('Start from :time', { time }) }}
-                </button>
             </div>
-        </div>
+        </Transition>
     </Teleport>
 </template>
