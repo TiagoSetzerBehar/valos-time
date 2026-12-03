@@ -198,6 +198,7 @@ watch(
                         @click="emit('startBreak')">
                         <Coffee class="w-5 h-5" />
                     </button>
+                    <slot name="clock-extra"></slot>
                     <TimeTrackerStartStop
                         :active="isActive"
                         :variant="isOnBreak ? 'break' : 'primary'"

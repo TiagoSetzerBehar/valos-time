@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { usePage } from '@inertiajs/vue3';
-import { PlayIcon, StopIcon, PlusCircleIcon } from '@heroicons/vue/20/solid';
+import { PlayIcon, StopIcon, PlusCircleIcon, ClockIcon } from '@heroicons/vue/20/solid';
 import type { User } from '@/types/models';
 import { useCurrentTimeEntryStore } from '@/utils/useCurrentTimeEntry';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
 import { useTagsQuery } from '@/utils/useTagsQuery';
 import ValoTagSelect from '@/Components/ValoTagSelect.vue';
+import ValoStartEarlier from '@/Components/ValoStartEarlier.vue';
 import { getDayJsInstance, getLocalizedDayJs } from '@/packages/ui/src/utils/time';
 import { NO_PROJECT_COLOR } from '@/packages/ui/src/FullCalendar/useCalendarEvents';
 
@@ -81,6 +82,8 @@ function onProjectChange(event: Event) {
     saveIfRunning();
 }
 
+const showStartEarlier = ref(false);
+
 async function toggle() {
     (document.activeElement as HTMLElement | null)?.blur();
     await store.setActiveState(!isActive.value);
@@ -149,16 +152,28 @@ async function toggle() {
                     {{ $t('Started at :time', { time: startedAt }) }}
                 </div>
             </div>
-            <button
-                type="button"
-                class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-white shadow-dropdown transition active:scale-95"
-                :class="isActive ? 'bg-red-500' : 'bg-sky-500'"
-                :aria-label="isActive ? $t('Stop') : $t('Start')"
-                data-testid="mobile_timer_button"
-                @click="toggle">
-                <StopIcon v-if="isActive" class="h-7 w-7" />
-                <PlayIcon v-else class="ml-1 h-8 w-8" />
-            </button>
+            <div class="flex shrink-0 items-center gap-2.5">
+                <button
+                    type="button"
+                    class="valo-start-orb"
+                    :aria-label="isActive ? $t('Change start time') : $t('I started earlier')"
+                    :title="isActive ? $t('Change start time') : $t('I started earlier')"
+                    data-testid="mobile_timer_start_earlier"
+                    @click="showStartEarlier = true">
+                    <ClockIcon class="h-[22px] w-[22px]" />
+                </button>
+                <button
+                    type="button"
+                    class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-white shadow-dropdown transition active:scale-95"
+                    :class="isActive ? 'bg-red-500' : 'bg-sky-500'"
+                    :aria-label="isActive ? $t('Stop') : $t('Start')"
+                    data-testid="mobile_timer_button"
+                    @click="toggle">
+                    <StopIcon v-if="isActive" class="h-7 w-7" />
+                    <PlayIcon v-else class="ml-1 h-8 w-8" />
+                </button>
+            </div>
         </div>
+        <ValoStartEarlier v-model:show="showStartEarlier" />
     </div>
 </template>

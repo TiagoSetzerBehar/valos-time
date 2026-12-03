@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PencilSquareIcon, PlusCircleIcon } from '@heroicons/vue/20/solid';
+import { ClockIcon, PencilSquareIcon, PlusCircleIcon } from '@heroicons/vue/20/solid';
 import { usePage } from '@inertiajs/vue3';
 import { type User } from '@/types/models';
 import { computed, onMounted, watch } from 'vue';
@@ -34,6 +34,7 @@ import type {
 import TimeTrackerRunningInDifferentOrganizationOverlay from '@/packages/ui/src/TimeTracker/TimeTrackerRunningInDifferentOrganizationOverlay.vue';
 import TimeTrackerMoreOptionsDropdown from '@/packages/ui/src/TimeTracker/TimeTrackerMoreOptionsDropdown.vue';
 import TimeEntryCreateModal from '@/packages/ui/src/TimeEntry/TimeEntryCreateModal.vue';
+import ValoStartEarlier from '@/Components/ValoStartEarlier.vue';
 import { useClientsStore } from '@/utils/useClients';
 import { getOrganizationCurrencyString } from '@/utils/money';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
@@ -75,6 +76,7 @@ const emit = defineEmits<{
 }>();
 
 const showManualTimeEntryModal = ref(false);
+const showStartEarlier = ref(false);
 const manualStart = ref<string | undefined>(undefined);
 const manualEnd = ref<string | undefined>(undefined);
 
@@ -196,6 +198,7 @@ const { tags } = useTagsQuery();
 </script>
 
 <template>
+    <ValoStartEarlier v-if="hero" v-model:show="showStartEarlier" />
     <TimeEntryCreateModal
         v-model:show="showManualTimeEntryModal"
         :start="manualStart"
@@ -261,6 +264,21 @@ const { tags } = useTagsQuery();
                                 @click="openManualEntry">
                                 <PlusCircleIcon class="w-5 h-5" />
                                 <span>{{ $t('Add hours by hand') }}</span>
+                            </button>
+                        </template>
+                        <template v-if="hero" #clock-extra>
+                            <button
+                                type="button"
+                                class="valo-start-orb valo-start-orb-desk"
+                                data-testid="start_earlier_button"
+                                :title="
+                                    isActive ? $t('Change start time') : $t('I started earlier')
+                                "
+                                :aria-label="
+                                    isActive ? $t('Change start time') : $t('I started earlier')
+                                "
+                                @click="showStartEarlier = true">
+                                <ClockIcon class="h-5 w-5" />
                             </button>
                         </template>
                     </TimeTrackerControls>

@@ -1342,5 +1342,16 @@
     "Same place as last week": "= mesma posição",
     "Let's go for this week!": "Bora com tudo esta semana!",
     "See full report": "Ver relatório completo",
-    "You": "Você"
+    "You": "Você",
+    "I started earlier": "Comecei antes",
+    "What time did you start?": "Que horas você começou?",
+    "Change start time": "Mudar hora de início",
+    "The timer starts already counting from this time.": "O cronômetro já começa contando desde essa hora.",
+    "The timer will count from this time.": "O cronômetro vai contar desde essa hora.",
+    ":count min ago": "há :count min",
+    "1 hour ago": "há 1 h",
+    "That time has not come yet.": "Essa hora ainda não chegou.",
+    "You have been working for :time": "Você está trabalhando há :time",
+    "Start from :time": "Iniciar desde as :time",
+    "change": "mudar"
 }

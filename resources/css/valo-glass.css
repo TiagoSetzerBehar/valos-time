@@ -2526,3 +2526,103 @@ html.dark .valo-rank-link {
 .valo-rank-enter-from .valo-rank-card {
     transform: scale(0.92) translateY(12px);
 }
+
+/* ---------- VALO's Time: "Empecé antes" (start the timer from a past time, 2026-12-03) ---------- */
+.valo-start-sheet {
+    border-radius: 1.5rem 1.5rem 0 0;
+}
+@media (min-width: 640px) {
+    .valo-start-sheet {
+        border-radius: 1.75rem;
+    }
+}
+.valo-start-time {
+    display: block;
+    border-radius: 1.25rem;
+    border: 1px solid var(--theme-color-card-border, rgba(148, 163, 184, 0.3));
+    background: var(--theme-color-card-background, rgba(148, 163, 184, 0.08));
+}
+.valo-start-time input {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 14px 10px;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+}
+.valo-start-time input:focus {
+    outline: none;
+    box-shadow: none;
+}
+.valo-start-chip {
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.valo-start-chip:active {
+    transform: scale(0.97);
+}
+.valo-start-link {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--color-text-tertiary, #94a3b8);
+    -webkit-tap-highlight-color: transparent;
+}
+.valo-start-link-cta {
+    margin-top: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0284c7;
+    background: rgba(14, 165, 233, 0.1);
+    border: 1px solid rgba(14, 165, 233, 0.3);
+}
+html.dark .valo-start-link-cta {
+    color: #7dd3fc;
+}
+.valo-start-desk {
+    margin: 0 10px 0 auto;
+    white-space: nowrap;
+}
+html.dark .valo-start-time input {
+    color-scheme: dark;
+}
+/* option A (approved 2026-12-03): round clock button next to play */
+.valo-start-orb {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    color: #0284c7;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    transition: transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+html.dark .valo-start-orb {
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.35);
+}
+.valo-start-orb:active {
+    transform: scale(0.92);
+}
+.valo-start-orb-desk {
+    width: 44px;
+    height: 44px;
+    margin-right: 10px;
+}
