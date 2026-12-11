@@ -150,4 +150,21 @@ class ValoWeeklyRankingTest extends EndpointTestAbstract
         // Assert
         $response->assertExactJson(['data' => [$diego->user_id => 2]]);
     }
+
+    public function test_a_forgotten_timer_does_not_win_the_week(): void
+    {
+        // Arrange: Diego left the timer running 30 h; Tiago worked 8 h
+        Carbon::setTestNow('2026-12-03 18:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $orgId = $data->organization->getKey();
+        $diego = $this->member($orgId, 'Diego Romero');
+        $this->hours($diego, '2026-11-24 08:00:00', 30);
+        $this->hours($data->member, '2026-11-25 08:00:00', 8);
+
+        // Act
+        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.champions', [$orgId]));
+
+        // Assert
+        $response->assertExactJson(['data' => [$data->user->getKey() => 1]]);
+    }
 }

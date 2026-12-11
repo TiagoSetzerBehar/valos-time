@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * not hide it, but never again once they used the app that week), a card shows their place in last week's
  * ranking. The top 3 of every finished week win a
  * medal (gold, silver, bronze), counted on the fly so hours added later are always taken into account.
+ * Forgotten timers (more than 16 h in a row) do not count, like in the weekly report.
  * Of the others, only the top 3 are shown: name, hours and gold medals.
  */
 class ValoWeeklyRankingController extends Controller
@@ -168,6 +169,7 @@ class ValoWeeklyRankingController extends Controller
                         and te."end" is not null
                         and (te.type is null or te.type <> ?)
                         and m.role <> ?
+                        and extract(epoch from (te."end" - te.start)) <= ?
                         and te.start < ?
                     group by te.member_id, week
                 ) weeks
@@ -180,6 +182,7 @@ class ValoWeeklyRankingController extends Controller
             $organization->getKey(),
             TimeEntryType::Break->value,
             Role::Placeholder->value,
+            ValoLongEntryController::LIMIT_SECONDS,
             $until->utc()->format('Y-m-d H:i:s'),
         ]);
 
@@ -212,6 +215,8 @@ class ValoWeeklyRankingController extends Controller
             ->where(function ($query): void {
                 $query->whereNull('type')->orWhere('type', '!=', TimeEntryType::Break->value);
             })
+            // a forgotten timer (more than 16 h in a row) does not count, like in the weekly report
+            ->whereRaw('extract(epoch from ("end" - start)) <= ?', [ValoLongEntryController::LIMIT_SECONDS])
             ->where('start', '>=', $from->utc())
             ->where('start', '<', $to->utc())
             ->groupBy('member_id')
