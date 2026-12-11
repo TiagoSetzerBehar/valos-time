@@ -1491,5 +1491,17 @@
     "Later": "Más tarde",
     "Earlier": "Más temprano",
     "Hour": "Hora",
-    "Min": "Min"
+    "Min": "Min",
+    "My medals": "Mis medallas",
+    "Every week, the 3 people who track the most hours win a medal.": "Cada semana, las 3 personas que más horas registran ganan una medalla.",
+    "Gold": "Oro",
+    "Silver": "Plata",
+    "Bronze": "Bronce",
+    "No medals yet. This week can be the first one!": "Aún no tienes medallas. ¡Esta semana puede ser la primera!",
+    "Live": "En directo",
+    "Your place right now": "Tu puesto ahora",
+    "Weeks won": "Semanas ganadas",
+    "Your medals": "Tus medallas",
+    "You are :place": "Vas :place",
+    "Ranking": "Ranking"
 }

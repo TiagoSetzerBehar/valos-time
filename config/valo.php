@@ -23,4 +23,7 @@ return [
     'mail_relay_url' => (string) env('VALO_MAIL_RELAY_URL', ''),
     'mail_relay_secret' => (string) env('VALO_MAIL_RELAY_SECRET', ''),
 
+    // The weekly ranking and its medals use one clock for everybody.
+    'ranking_timezone' => (string) env('VALO_RANKING_TIMEZONE', 'Europe/Madrid'),
+
 ];

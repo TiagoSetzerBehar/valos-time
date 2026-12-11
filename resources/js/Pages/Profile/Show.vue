@@ -10,6 +10,7 @@ import type { Session } from '@/types/jetstream';
 import ApiTokensForm from '@/Pages/Profile/Partials/ApiTokensForm.vue';
 import ThemeForm from '@/Pages/Profile/Partials/ThemeForm.vue';
 import NotificationSettingsForm from '@/Pages/Profile/Partials/NotificationSettingsForm.vue';
+import ValoMedals from '@/Components/ValoMedals.vue';
 
 defineProps<{
     confirmsTwoFactorAuthentication: boolean;
@@ -27,6 +28,12 @@ defineProps<{
 
         <div>
             <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+                <div>
+                    <ValoMedals />
+
+                    <SectionBorder />
+                </div>
+
                 <div>
                     <UpdateProfileInformationForm />
 

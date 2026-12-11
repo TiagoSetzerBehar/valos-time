@@ -128,6 +128,7 @@ Route::middleware([
     Route::get('/organizations/{organizationId}/valo-weekly-summary', [ValoWeeklySummaryController::class, 'show'])->name('valo.weekly-summary');
     // VALO's Time: Monday ranking card (place in last week's hours, shown once per week)
     Route::get('/organizations/{organizationId}/valo-weekly-ranking', [ValoWeeklyRankingController::class, 'show'])->name('valo.weekly-ranking.show');
+    Route::get('/organizations/{organizationId}/valo-weekly-ranking/live', [ValoWeeklyRankingController::class, 'live'])->name('valo.weekly-ranking.live');
     Route::post('/organizations/{organizationId}/valo-weekly-ranking/seen', [ValoWeeklyRankingController::class, 'seen'])->name('valo.weekly-ranking.seen');
     Route::get('/organizations/{organizationId}/valo-meetings/occurrences', [ValoMeetingController::class, 'occurrences'])->name('valo.meetings.occurrences');
     Route::post('/organizations/{organizationId}/valo-meetings/{meetingId}/confirm', [ValoMeetingController::class, 'confirm'])->name('valo.meetings.confirm');
