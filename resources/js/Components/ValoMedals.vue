@@ -2,14 +2,14 @@
 import ActionSection from '@/Components/ActionSection.vue';
 import { Trophy } from '@lucide/vue';
 import { computed } from 'vue';
-import { useLiveRanking } from '@/utils/useValoRanking';
+import { medalCount, useMyMedals } from '@/utils/useValoRanking';
 
 // VALO's Time: the medals of the member in their profile (top 3 of every finished week).
-const { data } = useLiveRanking();
+const { data } = useMyMedals();
 const medals = computed(() => [
-    { key: 'gold', label: 'Gold', count: data.value?.medals.gold ?? 0 },
-    { key: 'silver', label: 'Silver', count: data.value?.medals.silver ?? 0 },
-    { key: 'bronze', label: 'Bronze', count: data.value?.medals.bronze ?? 0 },
+    { key: 'gold', label: 'Gold', count: data.value?.gold ?? 0 },
+    { key: 'silver', label: 'Silver', count: data.value?.silver ?? 0 },
+    { key: 'bronze', label: 'Bronze', count: data.value?.bronze ?? 0 },
 ]);
 </script>
 
@@ -35,9 +35,7 @@ const medals = computed(() => [
                     <span class="text-sm text-text-secondary">{{ $t(medal.label) }}</span>
                 </div>
             </div>
-            <p
-                v-if="data && data.medals.gold + data.medals.silver + data.medals.bronze === 0"
-                class="mt-4 text-sm text-text-secondary">
+            <p v-if="data && medalCount(data) === 0" class="mt-4 text-sm text-text-secondary">
                 {{ $t('No medals yet. This week can be the first one!') }}
             </p>
         </template>

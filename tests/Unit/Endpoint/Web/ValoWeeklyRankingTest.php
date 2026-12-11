@@ -65,6 +65,7 @@ class ValoWeeklyRankingTest extends EndpointTestAbstract
         $this->assertSame(['Diego', 'Salma', 'Tiago'], array_column($first->json('podium'), 'name'));
         $this->assertSame([false, false, true], array_column($first->json('podium'), 'is_me'));
         $this->assertSame([1, 0, 1], array_column($first->json('podium'), 'gold'));
+        $this->assertSame([9 * 3600, 7 * 3600, 5 * 3600], array_column($first->json('podium'), 'seconds'));
         $this->assertSame('DR', $first->json('podium.0.initials'));
         $second->assertExactJson(['show' => false]);
     }
@@ -83,37 +84,70 @@ class ValoWeeklyRankingTest extends EndpointTestAbstract
         $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.show', [$orgId]))
             ->assertJson(['show' => true, 'week_start' => '2026-11-23']);
 
+        // later that week it does not come back, even without pressing the button
+        Carbon::setTestNow('2026-12-03 08:00:00');
+        $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.show', [$orgId]))->assertExactJson(['show' => false]);
+
         // next week, but no hours in the week before
         Carbon::setTestNow('2026-12-07 08:00:00');
         $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.show', [$orgId]))->assertExactJson(['show' => false]);
     }
 
-    public function test_live_shows_who_is_winning_this_week(): void
+    public function test_the_profile_shows_the_medals_of_finished_weeks(): void
     {
         // Arrange: Thursday 3 Dec 2026
         Carbon::setTestNow('2026-12-03 18:00:00');
         $data = $this->createUserWithRole(Role::Employee);
-        $data->user->name = 'Tiago Behar';
-        $data->user->save();
         $orgId = $data->organization->getKey();
         $diego = $this->member($orgId, 'Diego Romero');
-        $this->hours($diego, '2026-12-01 08:00:00', 6);
-        $this->hours($data->member, '2026-12-02 08:00:00', 4);
-        // a finished week Diego won
-        $this->hours($diego, '2026-11-24 08:00:00', 2);
+        // 23–29 Nov: Tiago 1st, Diego 2nd; 16–22 Nov: Diego 1st, Tiago 2nd
+        $this->hours($data->member, '2026-11-24 08:00:00', 6);
+        $this->hours($diego, '2026-11-25 08:00:00', 2);
+        $this->hours($diego, '2026-11-17 08:00:00', 5);
+        $this->hours($data->member, '2026-11-18 08:00:00', 1);
+        // the current week does not count yet
+        $this->hours($data->member, '2026-12-01 08:00:00', 9);
 
         // Act
-        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.live', [$orgId]));
+        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.medals', [$orgId]));
 
         // Assert
-        $response->assertOk();
-        $response->assertJson([
-            'week_start' => '2026-11-30', 'week_end' => '2026-12-06',
-            'position' => 2, 'seconds' => 4 * 3600,
-            'medals' => ['gold' => 0, 'silver' => 0, 'bronze' => 0],
-        ]);
-        $this->assertSame(['Diego', 'Tiago'], array_column($response->json('podium'), 'name'));
-        $this->assertSame([1, 0], array_column($response->json('podium'), 'gold'));
-        $this->assertArrayNotHasKey('seconds', $response->json('podium.0'));
+        $response->assertExactJson(['medals' => ['gold' => 1, 'silver' => 1, 'bronze' => 0]]);
+    }
+
+    public function test_it_does_not_show_when_the_member_already_used_the_app_this_week(): void
+    {
+        // Arrange: Friday; the member opened the app on Wednesday (before the ranking existed)
+        Carbon::setTestNow('2026-12-04 10:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $orgId = $data->organization->getKey();
+        $this->hours($data->member, '2026-11-24 08:00:00', 3);
+        Member::query()->whereKey($data->member->getKey())->update(['valo_last_visit_on' => '2026-12-02']);
+
+        // Act
+        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.show', [$orgId]));
+
+        // Assert
+        $response->assertExactJson(['show' => false]);
+    }
+
+    public function test_the_report_gets_how_many_weeks_each_person_won(): void
+    {
+        // Arrange
+        Carbon::setTestNow('2026-12-03 18:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $orgId = $data->organization->getKey();
+        $diego = $this->member($orgId, 'Diego Romero');
+        $this->hours($diego, '2026-11-24 08:00:00', 6);
+        $this->hours($data->member, '2026-11-25 08:00:00', 2);
+        $this->hours($diego, '2026-11-17 08:00:00', 5);
+        // this week does not count yet
+        $this->hours($data->member, '2026-12-01 08:00:00', 9);
+
+        // Act
+        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.champions', [$orgId]));
+
+        // Assert
+        $response->assertExactJson(['data' => [$diego->user_id => 2]]);
     }
 }

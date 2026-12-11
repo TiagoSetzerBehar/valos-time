@@ -1,26 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
 import { router } from '@inertiajs/vue3';
 import { XMarkIcon } from '@heroicons/vue/20/solid';
 import { Trophy } from '@lucide/vue';
 import { getCurrentOrganizationId } from '@/utils/useUser';
-import {
-    liveRankingOpen,
-    medalCount,
-    type RankingMedals,
-    type RankingPodiumStep,
-    useLiveRanking,
-} from '@/utils/useValoRanking';
+import { medalCount, type RankingMedals, type RankingPodiumStep } from '@/utils/useValoRanking';
 
 // VALO's Time: the first time each member opens the app in a new week (any day), their place in last
-// week's ranking (approved design A, "pódio"). The same card shows "who is winning" this week when it is
-// opened from the dashboard. Only their own hours; of the others, just the top 3 names and their wins.
+// week's ranking (approved design A, "pódio"), once per week. Of the others, only the top 3: name, hours
+// and wins.
 type Ranking = {
     show: boolean;
     week_start: string;
     week_end: string;
-    position: number | null;
+    position: number;
     total: number;
     seconds: number;
     previous_position: number | null;
@@ -29,25 +23,10 @@ type Ranking = {
     can_open_report: boolean;
 };
 
-const weekly = ref<Ranking | null>(null);
+const data = ref<Ranking | null>(null);
 const open = ref(false);
-const live = useLiveRanking(computed(() => liveRankingOpen.value));
 
 const COLORS = ['#fcd34d', '#c4b5fd', '#7dd3fc'];
-
-const data = computed<Ranking | null>(() => {
-    if (liveRankingOpen.value) {
-        const now = live.data.value;
-        return now ? { ...now, show: true, previous_position: null, can_open_report: false } : null;
-    }
-    return weekly.value;
-});
-
-watch(liveRankingOpen, (value) => {
-    if (value) {
-        live.refetch();
-    }
-});
 
 onMounted(async () => {
     const organizationId = getCurrentOrganizationId();
@@ -62,7 +41,7 @@ onMounted(async () => {
         if (!response.data.show) {
             return;
         }
-        weekly.value = response.data;
+        data.value = response.data;
         open.value = true;
         if (!preview) {
             await axios.post(route('valo.weekly-ranking.seen', { organizationId }));
@@ -71,8 +50,6 @@ onMounted(async () => {
         // never block the app because of the ranking card
     }
 });
-
-const visible = computed(() => (open.value || liveRankingOpen.value) && data.value !== null);
 
 const weekLabel = computed(() => {
     if (!data.value) {
@@ -93,16 +70,17 @@ const weekLabel = computed(() => {
     return `${clean(dayMonth.format(from))} – ${clean(dayMonth.format(to))}`;
 });
 
-const hours = computed(() => {
-    const seconds = data.value?.seconds ?? 0;
+function formatHours(seconds: number) {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
     return m > 0 ? `${h} h ${m} min` : `${h} h`;
-});
+}
+
+const hours = computed(() => formatHours(data.value?.seconds ?? 0));
 
 const move = computed(() => {
     const ranking = data.value;
-    if (!ranking || ranking.previous_position === null || ranking.position === null) {
+    if (!ranking || ranking.previous_position === null) {
         return null;
     }
     const diff = ranking.previous_position - ranking.position;
@@ -141,7 +119,6 @@ const steps = computed(() => {
 
 function close() {
     open.value = false;
-    liveRankingOpen.value = false;
 }
 
 function openReport() {
@@ -154,17 +131,13 @@ function openReport() {
     <Teleport to="body">
         <Transition name="valo-rank">
             <div
-                v-if="visible && data"
+                v-if="open && data"
                 class="valo-rank fixed inset-0 z-[70] flex items-center justify-center px-4"
                 data-testid="valo_weekly_ranking"
                 @click.self="close">
                 <div class="valo-rank-card" role="dialog" aria-modal="true">
                     <div class="flex items-center justify-between">
-                        <span class="valo-rank-chip">
-                            <span v-if="liveRankingOpen" class="valo-rank-live"></span>
-                            <template v-if="liveRankingOpen">{{ $t('Live') }} ·</template>
-                            {{ weekLabel }}
-                        </span>
+                        <span class="valo-rank-chip">{{ weekLabel }}</span>
                         <button
                             type="button"
                             class="valo-rank-x"
@@ -175,21 +148,11 @@ function openReport() {
                     </div>
                     <div class="mt-4 text-center">
                         <div class="valo-rank-muted text-sm font-semibold">
-                            {{
-                                liveRankingOpen
-                                    ? $t('Your place right now')
-                                    : $t('Your place in the team')
-                            }}
+                            {{ $t('Your place in the team') }}
                         </div>
-                        <div class="valo-rank-number">
-                            {{ data.position === null ? '–' : data.position + 'º' }}
-                        </div>
+                        <div class="valo-rank-number">{{ data.position }}º</div>
                         <div class="valo-rank-of">
-                            {{
-                                data.position === null
-                                    ? $t('No hours this week yet.')
-                                    : $t('of :count people', { count: String(data.total) })
-                            }}
+                            {{ $t('of :count people', { count: String(data.total) }) }}
                         </div>
                         <div class="mt-3 flex flex-wrap justify-center gap-2">
                             <span
@@ -219,7 +182,7 @@ function openReport() {
                             <span v-else-if="move" class="valo-rank-chip">{{
                                 $t('Same place as last week')
                             }}</span>
-                            <span v-if="data.seconds > 0" class="valo-rank-chip">{{ hours }}</span>
+                            <span class="valo-rank-chip">{{ hours }}</span>
                         </div>
                     </div>
                     <div v-if="steps.length" class="mt-5 flex items-end justify-center gap-2">
@@ -236,6 +199,7 @@ function openReport() {
                             <div class="valo-rank-name" :class="{ me: step.is_me }">
                                 {{ step.is_me ? $t('You') : step.name }}
                             </div>
+                            <div class="valo-rank-hours">{{ formatHours(step.seconds) }}</div>
                             <div
                                 v-if="step.gold > 0"
                                 class="valo-rank-wins"

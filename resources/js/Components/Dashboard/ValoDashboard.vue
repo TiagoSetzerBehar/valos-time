@@ -3,8 +3,6 @@ import { computed, type ComputedRef, inject, ref } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { useMediaQuery } from '@vueuse/core';
 import { CheckIcon, PlusIcon } from '@heroicons/vue/20/solid';
-import { ChevronRight, Trophy } from '@lucide/vue';
-import { liveRankingOpen, useLiveRanking } from '@/utils/useValoRanking';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import TimeTracker from '@/Components/TimeTracker.vue';
 import MobileTimer from '@/Components/MobileTimer.vue';
@@ -219,9 +217,6 @@ async function startTimeEntry(timeEntry: Omit<CreateTimeEntryBody, 'member_id'>)
 async function updateTimeEntries(ids: string[], changes: UpdateMultipleTimeEntriesChangeset) {
     await updateTimeEntriesMutation({ ids, changes });
 }
-// VALO's Time: "who is winning" this week, opens the ranking card
-const liveRanking = useLiveRanking();
-
 const selectedTimeEntries = ref<TimeEntry[]>([]);
 async function createTag(name: string) {
     return await useTagsStore().createTag(name);
@@ -298,22 +293,6 @@ function formatDuration(seconds: number): string {
                             : $t(':count days with entries', { count: String(daysWithHours) })
                     }}
                 </div>
-                <button
-                    v-if="liveRanking.data.value"
-                    type="button"
-                    class="valo-rank-open"
-                    data-testid="dashboard_live_ranking"
-                    @click="liveRankingOpen = true">
-                    <span class="valo-medal sm gold"
-                        ><Trophy class="h-3 w-3" :stroke-width="2.4"
-                    /></span>
-                    {{
-                        liveRanking.data.value.position === null
-                            ? $t('Ranking')
-                            : $t('You are :place', { place: liveRanking.data.value.position + 'º' })
-                    }}
-                    <ChevronRight class="-ml-0.5 h-4 w-4 opacity-60" />
-                </button>
             </div>
             <section
                 class="valo-gcard valo-kpi valo-dash-meetings col-span-2 lg:col-span-1"

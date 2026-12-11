@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * VALO's Time: the first time each member opens the app in a new week (any day, so a Monday holiday does
- * not hide it), a card shows their place in last week's ranking. The top 3 of every finished week win a
+ * not hide it, but never again once they used the app that week), a card shows their place in last week's
+ * ranking. The top 3 of every finished week win a
  * medal (gold, silver, bronze), counted on the fly so hours added later are always taken into account.
- * Only the member's own hours are shown; of the others, just the top 3 names and their gold medals.
+ * Of the others, only the top 3 are shown: name, hours and gold medals.
  */
 class ValoWeeklyRankingController extends Controller
 {
@@ -30,10 +31,17 @@ class ValoWeeklyRankingController extends Controller
         $thisMonday = $this->thisMonday();
         $lastMonday = $thisMonday->subWeek();
 
+        $week = $thisMonday->format('Y-m-d');
         $seenOn = $member->getAttribute('valo_ranking_seen_on');
-        $alreadySeen = $seenOn !== null && CarbonImmutable::parse((string) $seenOn)->format('Y-m-d') >= $thisMonday->format('Y-m-d');
-        if (! $preview && $alreadySeen) {
-            return response()->json(['show' => false]);
+        $lastVisit = $member->getAttribute('valo_last_visit_on');
+        $alreadySeen = $seenOn !== null && CarbonImmutable::parse((string) $seenOn)->format('Y-m-d') >= $week;
+        $visitedThisWeek = $lastVisit !== null && CarbonImmutable::parse((string) $lastVisit)->format('Y-m-d') >= $week;
+        if (! $preview) {
+            Member::query()->whereKey($member->getKey())
+                ->update(['valo_last_visit_on' => CarbonImmutable::now($this->timezone())->format('Y-m-d')]);
+            if ($alreadySeen || $visitedThisWeek) {
+                return response()->json(['show' => false]);
+            }
         }
 
         $ranking = $this->ranking($organization, $lastMonday, $thisMonday);
@@ -59,25 +67,37 @@ class ValoWeeklyRankingController extends Controller
     }
 
     /**
-     * "Who is winning": the current week so far, plus the medals of the member.
+     * The medals of the member, for their profile.
      */
-    public function live(string $organizationId): JsonResponse
+    public function myMedals(string $organizationId): JsonResponse
     {
         [$organization, $member] = $this->currentMember($organizationId);
-        $thisMonday = $this->thisMonday();
-        $ranking = $this->ranking($organization, $thisMonday, $thisMonday->addWeek());
-        $mine = $ranking[$member->getKey()] ?? ['seconds' => 0, 'position' => count($ranking)];
-        $medals = $this->medals($organization, $thisMonday);
 
         return response()->json([
-            'week_start' => $thisMonday->format('Y-m-d'),
-            'week_end' => $thisMonday->addDays(6)->format('Y-m-d'),
-            'position' => $mine['seconds'] > 0 ? $mine['position'] : null,
-            'total' => count($ranking),
-            'seconds' => $mine['seconds'],
-            'podium' => $this->podium($ranking, $member, $medals),
-            'medals' => $medals[$member->getKey()] ?? self::NO_MEDALS,
+            'medals' => $this->medals($organization, $this->thisMonday())[$member->getKey()] ?? self::NO_MEDALS,
         ]);
+    }
+
+    /**
+     * How many weeks each person finished 1st (by user id), for the crowns in the weekly report.
+     */
+    public function champions(string $organizationId): JsonResponse
+    {
+        [$organization] = $this->currentMember($organizationId);
+        $medals = $this->medals($organization, $this->thisMonday());
+        $userIds = Member::query()
+            ->whereIn('id', array_keys($medals))
+            ->pluck('user_id', 'id');
+
+        $champions = [];
+        foreach ($medals as $memberId => $medal) {
+            $userId = $userIds[$memberId] ?? null;
+            if ($medal['gold'] > 0 && is_string($userId)) {
+                $champions[$userId] = $medal['gold'];
+            }
+        }
+
+        return response()->json(['data' => (object) $champions]);
     }
 
     public function seen(string $organizationId): JsonResponse
@@ -106,7 +126,7 @@ class ValoWeeklyRankingController extends Controller
     /**
      * @param  array<string, array{seconds: int, position: int, first_name: string, initials: string}>  $ranking
      * @param  array<string, array{gold: int, silver: int, bronze: int}>  $medals
-     * @return list<array{position: int, name: string, initials: string, is_me: bool, gold: int}>
+     * @return list<array{position: int, name: string, initials: string, is_me: bool, seconds: int, gold: int}>
      */
     private function podium(array $ranking, Member $member, array $medals): array
     {
@@ -120,6 +140,7 @@ class ValoWeeklyRankingController extends Controller
                 'name' => $row['first_name'],
                 'initials' => $row['initials'],
                 'is_me' => $memberId === $member->getKey(),
+                'seconds' => $row['seconds'],
                 'gold' => $medals[$memberId]['gold'] ?? 0,
             ];
         }

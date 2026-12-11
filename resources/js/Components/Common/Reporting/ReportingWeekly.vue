@@ -40,6 +40,8 @@ import { useNotificationsStore } from '@/utils/notification';
 import { downloadOnePagePdf } from '@/utils/valoPdf';
 import { type LongEntry, useFixLongEntry, useValoLongEntries } from '@/utils/useValoLongEntries';
 import { valoAvatarColor, valoInitials } from '@/utils/valo';
+import ValoCrown from '@/Components/ValoCrown.vue';
+import { useChampions } from '@/utils/useValoRanking';
 
 // VALO's Time weekly report: one row per member (or project), one column per day, drawn as a heat map
 // (more hours = bluer). Entries of more than 16 h in a row (forgotten timers) are shown apart.
@@ -50,6 +52,12 @@ const { getNameForReportingRowEntry } = useReportingStore();
 const { members } = useMembersQuery({ enabled: () => canViewAllTimeEntries() });
 
 const group = useStorage<WeeklyGroup>('reporting-weekly-group', 'user');
+
+// crowns: how many weeks each person finished 1st
+const { data: champions } = useChampions();
+function crownCount(key: string): number {
+    return group.value === 'user' ? (champions.value?.[key] ?? 0) : 0;
+}
 const thisWeek = getInitialWeekRange().start;
 const weekStart = ref<Dayjs>(thisWeek);
 
@@ -395,11 +403,14 @@ function compactDuration(seconds: number): string {
                     class="valo-wp-row"
                     data-testid="weekly_row_phone">
                     <div class="flex items-center gap-2.5">
-                        <span
-                            class="valo-avatar"
-                            :style="{ background: valoAvatarColor(row.key) }"
-                            >{{ valoInitials(row.name) }}</span
-                        >
+                        <span class="valo-avatar-wrap">
+                            <span
+                                class="valo-avatar"
+                                :style="{ background: valoAvatarColor(row.key) }"
+                                >{{ valoInitials(row.name) }}</span
+                            >
+                            <ValoCrown v-if="crownCount(row.key)" :count="crownCount(row.key)" />
+                        </span>
                         <Link
                             v-if="row.memberId"
                             :href="personLink(row.memberId)"
@@ -480,11 +491,16 @@ function compactDuration(seconds: number): string {
                         class="valo-weekly-row valo-weekly-line"
                         data-testid="weekly_row">
                         <span class="flex min-w-0 items-center gap-2.5 pl-5 font-medium">
-                            <span
-                                class="valo-avatar"
-                                :style="{ background: valoAvatarColor(row.key) }"
-                                >{{ valoInitials(row.name) }}</span
-                            >
+                            <span class="valo-avatar-wrap">
+                                <span
+                                    class="valo-avatar"
+                                    :style="{ background: valoAvatarColor(row.key) }"
+                                    >{{ valoInitials(row.name) }}</span
+                                >
+                                <ValoCrown
+                                    v-if="crownCount(row.key)"
+                                    :count="crownCount(row.key)" />
+                            </span>
                             <Link
                                 v-if="row.memberId"
                                 :href="personLink(row.memberId)"

@@ -1498,10 +1498,7 @@
     "Silver": "Plata",
     "Bronze": "Bronce",
     "No medals yet. This week can be the first one!": "Aún no tienes medallas. ¡Esta semana puede ser la primera!",
-    "Live": "En directo",
-    "Your place right now": "Tu puesto ahora",
     "Weeks won": "Semanas ganadas",
     "Your medals": "Tus medallas",
-    "You are :place": "Vas :place",
-    "Ranking": "Ranking"
+    "Champion of the week :count times": "Campeón de la semana :count veces"
 }
