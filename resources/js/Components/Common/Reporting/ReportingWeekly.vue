@@ -13,7 +13,6 @@ import axios from 'axios';
 import { trans } from 'laravel-vue-i18n';
 import { computed, type ComputedRef, inject, ref } from 'vue';
 import type { Dayjs } from 'dayjs';
-import { useStorage } from '@vueuse/core';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import PageTitle from '@/Components/Common/PageTitle.vue';
 import ReportingTabNavbar from '@/Components/Common/Reporting/ReportingTabNavbar.vue';
@@ -51,7 +50,8 @@ const organization = inject<ComputedRef<Organization>>('organization');
 const { getNameForReportingRowEntry } = useReportingStore();
 const { members } = useMembersQuery({ enabled: () => canViewAllTimeEntries() });
 
-const group = useStorage<WeeklyGroup>('reporting-weekly-group', 'user');
+// always opens by members (with the champion crowns); "Projects" is only for that visit
+const group = ref<WeeklyGroup>('user');
 
 // crowns: how many weeks each person finished 1st
 const { data: champions } = useChampions();

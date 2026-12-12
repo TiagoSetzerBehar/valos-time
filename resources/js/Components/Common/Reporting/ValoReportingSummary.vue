@@ -49,6 +49,8 @@ import { canViewAllTimeEntries } from '@/utils/permissions';
 import { saveReportPdf } from '@/utils/valoPdf';
 import { useValoLongEntries } from '@/utils/useValoLongEntries';
 import { valoAvatarColor, valoInitials } from '@/utils/valo';
+import ValoCrown from '@/Components/ValoCrown.vue';
+import { useChampions } from '@/utils/useValoRanking';
 
 // VALO's Time summary report: the numbers of a period at a glance (vs the period before), who worked,
 // on which projects and on which days. With one member selected it becomes that person's summary,
@@ -269,6 +271,9 @@ function without(seconds: number, long: number): number {
 const total = computed(() => without(byTime.value?.seconds ?? 0, longSeconds.value));
 const totalBefore = computed(() => without(before.value?.seconds ?? 0, longSecondsBefore.value));
 const difference = computed(() => total.value - totalBefore.value);
+
+// crowns: how many weeks each person finished 1st
+const { data: champions } = useChampions();
 
 const people = computed(() =>
     (byUser.value?.grouped_data ?? [])
@@ -696,11 +701,16 @@ async function downloadExport(format: ExportFormat) {
                             data-testid="report_person_row"
                             @click="row.memberId && (selectedMembers = [row.memberId])">
                             <span class="flex min-w-0 items-center gap-2.5">
-                                <span
-                                    class="valo-avatar"
-                                    :style="{ background: valoAvatarColor(row.key) }"
-                                    >{{ valoInitials(row.name) }}</span
-                                >
+                                <span class="valo-avatar-wrap">
+                                    <span
+                                        class="valo-avatar"
+                                        :style="{ background: valoAvatarColor(row.key) }"
+                                        >{{ valoInitials(row.name) }}</span
+                                    >
+                                    <ValoCrown
+                                        v-if="champions?.[row.key]"
+                                        :count="champions[row.key]!" />
+                                </span>
                                 <span class="truncate font-medium">{{ row.name }}</span>
                             </span>
                             <span class="valo-track"
