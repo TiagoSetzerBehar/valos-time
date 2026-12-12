@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { computed } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useQuery } from '@tanstack/vue-query';
 import { getCurrentOrganizationId } from '@/utils/useUser';
 
@@ -50,4 +50,53 @@ export function useChampions() {
         enabled: computed(() => !!getCurrentOrganizationId()),
         staleTime: 1000 * 60 * 5,
     });
+}
+
+export type ChampionWeek = {
+    week_start: string;
+    week_end: string;
+    seconds: number;
+    podium: RankingPodiumStep[];
+};
+
+/** The weeks a person finished 1st, newest first, with their hours and that week's podium. */
+export function useChampionWins(userId: MaybeRefOrGetter<string>) {
+    return useQuery({
+        queryKey: computed(() => ['valoChampionWins', getCurrentOrganizationId(), toValue(userId)]),
+        queryFn: async () => {
+            const response = await axios.get<{ name: string; weeks: ChampionWeek[] }>(
+                route('valo.weekly-ranking.wins', {
+                    organizationId: getCurrentOrganizationId(),
+                    userId: toValue(userId),
+                })
+            );
+            return response.data;
+        },
+        enabled: computed(() => !!getCurrentOrganizationId() && !!toValue(userId)),
+        staleTime: 1000 * 60 * 5,
+    });
+}
+
+/** "7 h 30 min" / "8 h" */
+export function formatRankHours(seconds: number): string {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    return m > 0 ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** "23–29 nov" / "30 nov – 6 dic" (dates are YYYY-MM-DD) */
+export function rankWeekLabel(weekStart: string, weekEnd: string): string {
+    const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', timeZone: 'UTC' });
+    const dayMonth = new Intl.DateTimeFormat('es-ES', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+    });
+    const from = new Date(`${weekStart}T00:00:00Z`);
+    const to = new Date(`${weekEnd}T00:00:00Z`);
+    const clean = (text: string) => text.replace('.', '');
+    if (from.getUTCMonth() === to.getUTCMonth()) {
+        return `${day.format(from)}–${clean(dayMonth.format(to))}`;
+    }
+    return `${clean(dayMonth.format(from))} – ${clean(dayMonth.format(to))}`;
 }

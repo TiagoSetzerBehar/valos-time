@@ -5,7 +5,14 @@ import { router } from '@inertiajs/vue3';
 import { XMarkIcon } from '@heroicons/vue/20/solid';
 import { Trophy } from '@lucide/vue';
 import { getCurrentOrganizationId } from '@/utils/useUser';
-import { medalCount, type RankingMedals, type RankingPodiumStep } from '@/utils/useValoRanking';
+import ValoPodium from '@/Components/ValoPodium.vue';
+import {
+    formatRankHours,
+    medalCount,
+    rankWeekLabel,
+    type RankingMedals,
+    type RankingPodiumStep,
+} from '@/utils/useValoRanking';
 
 // VALO's Time: the first time each member opens the app in a new week (any day), their place in last
 // week's ranking (approved design A, "pódio"), once per week. Of the others, only the top 3: name, hours
@@ -25,8 +32,6 @@ type Ranking = {
 
 const data = ref<Ranking | null>(null);
 const open = ref(false);
-
-const COLORS = ['#fcd34d', '#c4b5fd', '#7dd3fc'];
 
 onMounted(async () => {
     const organizationId = getCurrentOrganizationId();
@@ -51,32 +56,11 @@ onMounted(async () => {
     }
 });
 
-const weekLabel = computed(() => {
-    if (!data.value) {
-        return '';
-    }
-    const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', timeZone: 'UTC' });
-    const dayMonth = new Intl.DateTimeFormat('es-ES', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-    });
-    const from = new Date(`${data.value.week_start}T00:00:00Z`);
-    const to = new Date(`${data.value.week_end}T00:00:00Z`);
-    const clean = (text: string) => text.replace('.', '');
-    if (from.getUTCMonth() === to.getUTCMonth()) {
-        return `${day.format(from)}–${clean(dayMonth.format(to))}`;
-    }
-    return `${clean(dayMonth.format(from))} – ${clean(dayMonth.format(to))}`;
-});
+const weekLabel = computed(() =>
+    data.value ? rankWeekLabel(data.value.week_start, data.value.week_end) : ''
+);
 
-function formatHours(seconds: number) {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    return m > 0 ? `${h} h ${m} min` : `${h} h`;
-}
-
-const hours = computed(() => formatHours(data.value?.seconds ?? 0));
+const hours = computed(() => formatRankHours(data.value?.seconds ?? 0));
 
 const move = computed(() => {
     const ranking = data.value;
@@ -103,18 +87,6 @@ const myMedals = computed(() => {
         { key: 'silver', count: medals.silver },
         { key: 'bronze', count: medals.bronze },
     ].filter((medal) => medal.count > 0);
-});
-
-// podium order on screen: 2nd, 1st, 3rd
-const steps = computed(() => {
-    const podium = data.value?.podium ?? [];
-    const order = [1, 0, 2].filter((index) => index < podium.length);
-    return order.map((index) => ({
-        ...podium[index]!,
-        color: COLORS[index]!,
-        height: [84, 62, 46][index]!,
-        big: index === 0,
-    }));
 });
 
 function close() {
@@ -185,35 +157,7 @@ function openReport() {
                             <span class="valo-rank-chip">{{ hours }}</span>
                         </div>
                     </div>
-                    <div v-if="steps.length" class="mt-5 flex items-end justify-center gap-2">
-                        <div
-                            v-for="step in steps"
-                            :key="step.position + step.name"
-                            class="valo-rank-step">
-                            <div
-                                class="valo-rank-av"
-                                :class="{ me: step.is_me, big: step.big }"
-                                :style="{ background: step.color }">
-                                {{ step.initials }}
-                            </div>
-                            <div class="valo-rank-name" :class="{ me: step.is_me }">
-                                {{ step.is_me ? $t('You') : step.name }}
-                            </div>
-                            <div class="valo-rank-hours">{{ formatHours(step.seconds) }}</div>
-                            <div
-                                v-if="step.gold > 0"
-                                class="valo-rank-wins"
-                                :title="$t('Weeks won')">
-                                <Trophy class="h-3 w-3" :stroke-width="2.4" />{{ step.gold }}
-                            </div>
-                            <div
-                                class="valo-rank-block"
-                                :class="{ me: step.is_me }"
-                                :style="{ height: step.height + 'px' }">
-                                {{ step.position }}
-                            </div>
-                        </div>
-                    </div>
+                    <ValoPodium class="mt-5" :podium="data.podium" />
                     <div
                         v-if="myMedals.length"
                         class="valo-rank-medals"

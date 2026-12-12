@@ -1368,5 +1368,10 @@
     "No medals yet. This week can be the first one!": "Ainda sem medalhas. Esta semana pode ser a primeira!",
     "Weeks won": "Semanas ganhas",
     "Your medals": "Suas medalhas",
-    "Champion of the week :count times": "Campeão da semana :count vezes"
+    "Champion of the week :count times": "Campeão da semana :count vezes",
+    "Champion of the week 1 time": "Campeão da semana 1 vez",
+    "Podium of :week": "Pódio de :week",
+    "Could not load the weeks. Try again in a moment.": "Não foi possível carregar as semanas. Tente de novo em instantes.",
+    "See weeks": "Ver semanas",
+    "Loading...": "Carregando..."
 }

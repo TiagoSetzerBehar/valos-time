@@ -565,12 +565,18 @@ async function downloadExport(format: ExportFormat) {
             v-if="person && seesAll"
             class="mt-4 flex flex-wrap items-center gap-3"
             data-testid="report_person">
-            <span
-                class="valo-avatar"
-                style="width: 40px; height: 40px; font-size: 14px"
-                :style="{ background: valoAvatarColor(person.userId) }"
-                >{{ valoInitials(person.name) }}</span
-            >
+            <span class="valo-avatar-wrap">
+                <span
+                    class="valo-avatar"
+                    style="width: 40px; height: 40px; font-size: 14px"
+                    :style="{ background: valoAvatarColor(person.userId) }"
+                    >{{ valoInitials(person.name) }}</span
+                >
+                <ValoCrown
+                    v-if="champions?.[person.userId]"
+                    :count="champions[person.userId]!"
+                    :user-id="person.userId" />
+            </span>
             <div>
                 <div class="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                     {{ $t('Summary of') }}
@@ -709,7 +715,8 @@ async function downloadExport(format: ExportFormat) {
                                     >
                                     <ValoCrown
                                         v-if="champions?.[row.key]"
-                                        :count="champions[row.key]!" />
+                                        :count="champions[row.key]!"
+                                        :user-id="row.key" />
                                 </span>
                                 <span class="truncate font-medium">{{ row.name }}</span>
                             </span>

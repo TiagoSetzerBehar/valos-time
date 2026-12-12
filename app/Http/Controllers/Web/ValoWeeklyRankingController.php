@@ -101,6 +101,68 @@ class ValoWeeklyRankingController extends Controller
         return response()->json(['data' => (object) $champions]);
     }
 
+    /**
+     * The weeks a person finished 1st, newest first: their hours and the top 3 of that week (opened from the crown).
+     */
+    public function wins(string $organizationId, string $userId): JsonResponse
+    {
+        [$organization, $viewer] = $this->currentMember($organizationId);
+        /** @var Member $champion */
+        $champion = Member::query()
+            ->where('organization_id', '=', $organization->getKey())
+            ->where('user_id', '=', $userId)
+            ->with('user:id,name')
+            ->firstOrFail();
+
+        $places = $this->weeklyPlaces($organization, $this->thisMonday());
+        $medals = $this->medalsFrom($places);
+        $names = Member::query()
+            ->where('organization_id', '=', $organization->getKey())
+            ->with('user:id,name')
+            ->get()
+            ->mapWithKeys(fn (Member $member): array => [$member->getKey() => $this->nameParts($member->user->name)])
+            ->all();
+
+        $byWeek = [];
+        foreach ($places as $row) {
+            $byWeek[$row['week']][] = $row;
+        }
+
+        $weeks = [];
+        foreach ($byWeek as $week => $rows) {
+            $mine = array_values(array_filter($rows, fn (array $row): bool => $row['member_id'] === $champion->getKey()))[0] ?? null;
+            if ($mine === null || $mine['place'] !== 1) {
+                continue;
+            }
+            // on a tie the champion whose crown was opened stands in the middle
+            usort($rows, fn (array $a, array $b): int => [$a['place'], $a['member_id'] !== $champion->getKey()] <=> [$b['place'], $b['member_id'] !== $champion->getKey()]);
+            $podium = [];
+            foreach (array_slice($rows, 0, 3) as $row) {
+                $name = $names[$row['member_id']] ?? ['first_name' => '?', 'initials' => '?'];
+                $podium[] = [
+                    'position' => $row['place'],
+                    'name' => $name['first_name'],
+                    'initials' => $name['initials'],
+                    'is_me' => $row['member_id'] === $viewer->getKey(),
+                    'seconds' => $row['seconds'],
+                    'gold' => $medals[$row['member_id']]['gold'] ?? 0,
+                ];
+            }
+            $monday = CarbonImmutable::parse($week);
+            $weeks[] = [
+                'week_start' => $monday->format('Y-m-d'),
+                'week_end' => $monday->addDays(6)->format('Y-m-d'),
+                'seconds' => $mine['seconds'],
+                'podium' => $podium,
+            ];
+        }
+
+        return response()->json([
+            'name' => trim($champion->user->name),
+            'weeks' => $weeks,
+        ]);
+    }
+
     public function seen(string $organizationId): JsonResponse
     {
         [, $member] = $this->currentMember($organizationId);
@@ -157,26 +219,59 @@ class ValoWeeklyRankingController extends Controller
      */
     private function medals(Organization $organization, CarbonImmutable $until): array
     {
+        return $this->medalsFrom($this->weeklyPlaces($organization, $until));
+    }
+
+    /**
+     * @param  list<array{member_id: string, week: string, seconds: int, place: int}>  $places
+     * @return array<string, array{gold: int, silver: int, bronze: int}>
+     */
+    private function medalsFrom(array $places): array
+    {
+        $medals = [];
+        foreach ($places as $row) {
+            if ($row['place'] > 3) {
+                continue;
+            }
+            $key = match ($row['place']) {
+                1 => 'gold',
+                2 => 'silver',
+                default => 'bronze',
+            };
+            $medals[$row['member_id']] ??= self::NO_MEDALS;
+            $medals[$row['member_id']][$key]++;
+        }
+
+        return $medals;
+    }
+
+    /**
+     * Every member's hours and place in every finished week (before $until), weeks in the ranking clock.
+     * Forgotten timers, breaks and placeholders do not count; ties share the place.
+     *
+     * @return list<array{member_id: string, week: string, seconds: int, place: int}>
+     */
+    private function weeklyPlaces(Organization $organization, CarbonImmutable $until): array
+    {
         $rows = DB::select(<<<'SQL'
-            select member_id, place, count(*) as total from (
-                select member_id, rank() over (partition by week order by seconds desc) as place from (
-                    select te.member_id,
-                        date_trunc('week', (te.start at time zone 'UTC') at time zone ?) as week,
-                        round(sum(extract(epoch from (te."end" - te.start)))) as seconds
-                    from time_entries te
-                    join members m on m.id = te.member_id
-                    where te.organization_id = ?
-                        and te."end" is not null
-                        and (te.type is null or te.type <> ?)
-                        and m.role <> ?
-                        and extract(epoch from (te."end" - te.start)) <= ?
-                        and te.start < ?
-                    group by te.member_id, week
-                ) weeks
-                where seconds > 0
-            ) places
-            where place <= 3
-            group by member_id, place
+            select member_id, to_char(week, 'YYYY-MM-DD') as week, seconds,
+                rank() over (partition by week order by seconds desc) as place
+            from (
+                select te.member_id,
+                    date_trunc('week', (te.start at time zone 'UTC') at time zone ?) as week,
+                    round(sum(extract(epoch from (te."end" - te.start)))) as seconds
+                from time_entries te
+                join members m on m.id = te.member_id
+                where te.organization_id = ?
+                    and te."end" is not null
+                    and (te.type is null or te.type <> ?)
+                    and m.role <> ?
+                    and extract(epoch from (te."end" - te.start)) <= ?
+                    and te.start < ?
+                group by te.member_id, week
+            ) weeks
+            where seconds > 0
+            order by week desc, place, member_id
             SQL, [
             $this->timezone(),
             $organization->getKey(),
@@ -186,19 +281,18 @@ class ValoWeeklyRankingController extends Controller
             $until->utc()->format('Y-m-d H:i:s'),
         ]);
 
-        $medals = [];
+        $places = [];
         foreach ($rows as $row) {
-            /** @var object{member_id: string, place: int|string, total: int|string} $row */
-            $key = match ((int) $row->place) {
-                1 => 'gold',
-                2 => 'silver',
-                default => 'bronze',
-            };
-            $medals[$row->member_id] ??= self::NO_MEDALS;
-            $medals[$row->member_id][$key] = (int) $row->total;
+            /** @var object{member_id: string, week: string, seconds: int|string|float, place: int|string} $row */
+            $places[] = [
+                'member_id' => $row->member_id,
+                'week' => $row->week,
+                'seconds' => (int) round((float) $row->seconds),
+                'place' => (int) $row->place,
+            ];
         }
 
-        return $medals;
+        return $places;
     }
 
     /**
@@ -230,18 +324,12 @@ class ValoWeeklyRankingController extends Controller
             ->where('role', '!=', Role::Placeholder->value)
             ->with('user:id,name')
             ->get()
-            ->map(function (Member $member) use ($seconds): array {
-                $name = trim($member->user->name);
-                $parts = preg_split('/\s+/u', $name) ?: [$name];
-
-                return [
-                    'id' => $member->getKey(),
-                    'name' => $name,
-                    'seconds' => $seconds[$member->getKey()] ?? 0,
-                    'first_name' => $parts[0],
-                    'initials' => mb_strtoupper(mb_substr($parts[0], 0, 1).(count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : '')),
-                ];
-            })
+            ->map(fn (Member $member): array => [
+                'id' => $member->getKey(),
+                'name' => trim($member->user->name),
+                'seconds' => $seconds[$member->getKey()] ?? 0,
+                ...$this->nameParts($member->user->name),
+            ])
             ->sort(fn (array $a, array $b): int => [$b['seconds'], $a['name']] <=> [$a['seconds'], $b['name']])
             ->values();
 
@@ -262,6 +350,20 @@ class ValoWeeklyRankingController extends Controller
         }
 
         return $ranking;
+    }
+
+    /**
+     * @return array{first_name: string, initials: string}
+     */
+    private function nameParts(string $name): array
+    {
+        $name = trim($name);
+        $parts = preg_split('/\s+/u', $name) ?: [$name];
+
+        return [
+            'first_name' => $parts[0],
+            'initials' => mb_strtoupper(mb_substr($parts[0], 0, 1).(count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : '')),
+        ];
     }
 
     /**

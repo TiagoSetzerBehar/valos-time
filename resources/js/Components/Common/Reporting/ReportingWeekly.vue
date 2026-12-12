@@ -409,7 +409,10 @@ function compactDuration(seconds: number): string {
                                 :style="{ background: valoAvatarColor(row.key) }"
                                 >{{ valoInitials(row.name) }}</span
                             >
-                            <ValoCrown v-if="crownCount(row.key)" :count="crownCount(row.key)" />
+                            <ValoCrown
+                                v-if="crownCount(row.key)"
+                                :count="crownCount(row.key)"
+                                :user-id="row.key" />
                         </span>
                         <Link
                             v-if="row.memberId"
@@ -499,7 +502,8 @@ function compactDuration(seconds: number): string {
                                 >
                                 <ValoCrown
                                     v-if="crownCount(row.key)"
-                                    :count="crownCount(row.key)" />
+                                    :count="crownCount(row.key)"
+                                    :user-id="row.key" />
                             </span>
                             <Link
                                 v-if="row.memberId"

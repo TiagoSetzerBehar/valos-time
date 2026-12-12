@@ -167,4 +167,40 @@ class ValoWeeklyRankingTest extends EndpointTestAbstract
         // Assert
         $response->assertExactJson(['data' => [$data->user->getKey() => 1]]);
     }
+
+    public function test_the_crown_opens_the_weeks_won_with_hours_and_that_weeks_podium(): void
+    {
+        // Arrange: Diego won 23–29 Nov (6 h) and 9–15 Nov (4 h); Tiago won 16–22 Nov
+        Carbon::setTestNow('2026-12-03 18:00:00');
+        $data = $this->createUserWithRole(Role::Employee);
+        $orgId = $data->organization->getKey();
+        $diego = $this->member($orgId, 'Diego Romero');
+        $salma = $this->member($orgId, 'Salma Benali');
+        $this->hours($diego, '2026-11-24 08:00:00', 6);
+        $this->hours($salma, '2026-11-25 08:00:00', 3);
+        $this->hours($data->member, '2026-11-26 08:00:00', 2);
+        $this->hours($data->member, '2026-11-17 08:00:00', 8);
+        $this->hours($diego, '2026-11-18 08:00:00', 1);
+        $this->hours($diego, '2026-11-10 08:00:00', 4);
+        // this week does not count yet
+        $this->hours($diego, '2026-12-01 08:00:00', 9);
+
+        // Act
+        $response = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.wins', [$orgId, $diego->user_id]));
+        $stranger = $this->actingAs($data->user)->getJson(route('valo.weekly-ranking.wins', [$orgId, User::factory()->create()->getKey()]));
+
+        // Assert
+        $response->assertOk();
+        $response->assertJsonPath('name', 'Diego Romero');
+        $response->assertJsonCount(2, 'weeks');
+        $response->assertJsonPath('weeks.0.week_start', '2026-11-23');
+        $response->assertJsonPath('weeks.0.week_end', '2026-11-29');
+        $response->assertJsonPath('weeks.0.seconds', 6 * 3600);
+        $this->assertSame(['Diego', 'Salma'], array_slice(array_column($response->json('weeks.0.podium'), 'name'), 0, 2));
+        $this->assertSame([6 * 3600, 3 * 3600, 2 * 3600], array_column($response->json('weeks.0.podium'), 'seconds'));
+        $this->assertSame([false, false, true], array_column($response->json('weeks.0.podium'), 'is_me'));
+        $this->assertSame([2, 0, 1], array_column($response->json('weeks.0.podium'), 'gold'));
+        $response->assertJsonPath('weeks.1.week_start', '2026-11-09');
+        $stranger->assertNotFound();
+    }
 }

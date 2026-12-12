@@ -3233,6 +3233,9 @@ html.dark .valo-rank-hours {
     flex: none;
 }
 .valo-crown {
+    cursor: pointer;
+    border-radius: 6px;
+    transition: transform 150ms ease;
     position: absolute;
     top: -9px;
     left: 50%;
@@ -3259,4 +3262,100 @@ html.dark .valo-crown {
     stroke: #b45309;
     stroke-width: 0.8px;
     filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+}
+
+/* crown is a button: bigger touch area, small lift on hover/press */
+.valo-crown::before {
+    content: '';
+    position: absolute;
+    inset: -8px -10px -6px;
+}
+.valo-crown:hover {
+    transform: translateX(-50%) translateY(-1px) scale(1.12);
+}
+.valo-crown:active {
+    transform: translateX(-50%) scale(0.95);
+}
+.valo-crown:focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .valo-crown {
+        transition: none;
+    }
+}
+
+/* ---------- champion dialog (opened from the crown) ---------- */
+.valo-champ-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.valo-champ-chip svg {
+    fill: #fbbf24;
+    stroke: #b45309;
+    stroke-width: 0.8px;
+}
+.valo-champ-name {
+    margin-top: 14px;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+.valo-champ-weeks {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 132px;
+    overflow-y: auto;
+}
+.valo-champ-week {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.55);
+    transition:
+        background 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease;
+}
+.valo-champ-week b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.valo-champ-week:hover {
+    border-color: rgba(217, 119, 6, 0.5);
+}
+.valo-champ-week:active {
+    transform: scale(0.97);
+}
+.valo-champ-week.on {
+    border-color: #f59e0b;
+    background: rgba(251, 191, 36, 0.2);
+}
+html.dark .valo-champ-week {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+}
+html.dark .valo-champ-week.on {
+    border-color: #fbbf24;
+    background: rgba(251, 191, 36, 0.16);
+}
+.valo-medal-tile-btn {
+    cursor: pointer;
+    transition: transform 150ms ease;
+}
+.valo-medal-tile-btn:hover {
+    transform: translateY(-1px);
+}
+.valo-medal-tile-btn:active {
+    transform: scale(0.98);
 }
